@@ -9,6 +9,7 @@ export function saranDb(pesan: string) {
   const saran: string[] = [];
   if (p.includes('access denied')) saran.push('Sambungan ke server database sudah sampai, tetapi kata sandi untuk pengguna database ini ditolak. Kata sandi di DB_PASSWORD belum sama dengan kata sandi pengguna database di hPanel.');
   if (p.includes('unknown database')) saran.push('Nama database tidak ditemukan. Periksa DB_NAME, harus sama persis dengan nama di menu Databases.');
+  if (p.includes('rsa public key')) saran.push('Server database ini MySQL 8 di alamat lain dan meminta kunci RSA tanpa TLS. Demi keamanan kata sandi, kunci itu hanya diambil dari server di mesin yang sama. Bila aplikasi dan database sama-sama di Hostinger, isi DB_HOST dengan 127.0.0.1.');
   if (/econnrefused|enoent|etimedout|enotfound|ehostunreach|can't connect/.test(p)) saran.push('Ada alamat yang tidak bisa dijangkau. Bila semua alamat gagal, buka menu Databases di hPanel, lihat host MySQL yang tertulis di sana, lalu isi DB_HOST dengan host itu.');
   return saran;
 }

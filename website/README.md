@@ -1,6 +1,6 @@
 # Situs pemesanan Mambetron Homestay
 
-Situs ini dibuat dengan Next.js 16.2, Tailwind CSS 4, dan database MySQL. Isinya halaman utama, daftar bungalow, pemesanan dengan kalender tanggal kosong, halaman pesanan untuk tamu, dan panel pengelola di `/admin`. Bahasa Indonesia dan Inggris.
+Situs ini dibuat dengan Next.js 16.5, Tailwind CSS 4, dan database MySQL. Isinya halaman utama, daftar bungalow, pemesanan dengan kalender tanggal kosong, halaman pesanan untuk tamu, dan panel pengelola di `/admin`. Bahasa Indonesia dan Inggris.
 
 Situs tetap bisa dibangun dan dibuka walau environment variables masih kosong. Tanpa database, situs tampil dengan isi bawaan dan tombol kirim pesanan belum aktif. Setelah database diisi, tabel dan isi awal dibuat sendiri pada kunjungan pertama.
 
@@ -54,7 +54,7 @@ Port diatur Hostinger sendiri lewat variabel `PORT`, tidak perlu diisi.
 
 ### Catatan versi Next.js
 
-Next.js sengaja dikunci di versi 16.2.12. Mulai versi 16.3, mesin kompilasi Next.js butuh pustaka sistem glibc 2.30, sedangkan server build Hostinger memakai versi yang lebih lama, sehingga build gagal dengan pesan tentang `GLIBC_2.29` atau `@next/swc-linux-x64-gnu`. Jangan menaikkan versi Next.js sebelum memastikan server Hostinger sudah mendukungnya.
+Versi Next.js dikunci persis di `package.json` (sekarang 16.5.3). Mulai versi 16.3, mesin kompilasi Next.js butuh pustaka sistem glibc 2.30. Dulu server build Hostinger memakai versi yang lebih lama, sehingga build gagal dengan pesan tentang `GLIBC_2.29` atau `@next/swc-linux-x64-gnu`. Next.js 16.4.6 sudah terbangun dan berjalan di Hostinger (November 2026), jadi server build sekarang mendukungnya. Kalau pesan itu muncul lagi setelah menaikkan versi, periksa versi Node dan server build di hPanel lebih dulu. Next.js 16.5 menambah pemroses gambar `@next/safe-image-optimization` (cukup glibc 2.28), yang hanya dipakai kalau `experimental.imgOptSafeMode` dinyalakan.
 
 Perintah build juga sengaja memakai webpack (`next build --webpack`), bukan Turbopack bawaan Next.js 16. Turbopack memanggil perintah `node` dari PATH sistem untuk memproses CSS, dan di server build Hostinger perintah itu tidak menjalankan Node yang sama, sehingga build gagal dengan pesan `node process exited before we could connect to it` pada `/icon.svg/route`. Webpack memproses CSS di dalam proses Node yang sedang berjalan, jadi tidak terkena masalah ini. Saat mencoba di komputer sendiri, `npm run dev` tetap memakai Turbopack.
 
@@ -107,7 +107,14 @@ Langkah pemilik di Search Console (search.google.com/search-console).
 
 ### Keamanan dependensi
 
-Pemindai hPanel (Hosting Security, Vulnerabilities) membaca paket yang terpasang di server. Laporan 22 November 2026 berisi 21 temuan di next 16.2.12, sharp 0.34.5, postcss 8.4.31, dan nodemailer 10.1.0. Semuanya ditambal dengan next 16.4.6 (rilis 16.x terbaru, tidak ada tambalan untuk jalur 16.2), nodemailer 10.6.1, dan `overrides` di `package.json` yang menjaga postcss minimal 8.5.23 dan sharp minimal 0.35.5, supaya keduanya tidak bisa turun ke versi rentan lewat paket lain. `npm audit` harus bersih sebelum dikirim, lalu Redeploy di hPanel supaya server memasang ulang paketnya dari `package-lock.json`. Pengoptimal gambar Next tetap aktif walau situs memakai `<img>` biasa, dan hanya menyajikan WebP atau gambar aslinya (AVIF tidak dinyalakan).
+Pemindai hPanel (Hosting Security, Vulnerabilities) membaca paket yang terpasang di server. Laporan 22 November 2026 berisi 21 temuan di next 16.2.12, sharp 0.34.5, postcss 8.4.31, dan nodemailer 10.1.0. Semuanya ditambal dengan next 16.4.6 (rilis 16.x terbaru, tidak ada tambalan untuk jalur 16.2), nodemailer 10.6.1, dan `overrides` di `package.json` yang menjaga postcss minimal 8.5.23 dan sharp minimal 0.35.5, supaya keduanya tidak bisa turun ke versi rentan lewat paket lain. `npm audit` harus bersih sebelum dikirim, lalu Redeploy di hPanel supaya server memasang ulang paketnya dari `package-lock.json`.
+
+Laporan 29 Desember 2026 berisi 33 temuan di next 16.4.6 (8, tambalan di 16.5.2), nodemailer 10.6.1 (15, tambalan terakhir di 11.4.1), dan mysql2 3.24.5 (10, termasuk SQL injection kritis GHSA-jxvc-9hcf-fw42, tambalan terakhir di 3.26.5). Ditambal dengan next 16.5.3, nodemailer 11.4.1, dan mysql2 3.27.0. Daftar Hostinger (data Patchstack) bisa lebih cepat dari `npm audit`, jadi yang dipakai acuan daftar di hPanel. Tiga hal ikut berubah karenanya.
+- Nodemailer 11 menolak alamat surel yang dulu dibetulkan sendiri, misalnya dua titik berurutan atau titik di awal. Formulir pesan dan pesanan manual di panel memeriksa bentuk yang sama (`lib/surel-sah.mjs`), jadi tamu diminta membetulkan alamatnya, bukan surel konfirmasinya hilang diam-diam. `npm run uji` memastikan setiap alamat yang lolos memang terkirim nodemailer ke kotak surel yang sama.
+- Surel lewat port selain 465 (STARTTLS, misalnya 587) wajib terenkripsi (`requireTLS`), supaya kata sandi kotak surel tidak pernah terkirim terbuka. Server surel uji di mesin sendiri (localhost, 127.0.0.1) dikecualikan (`lib/lokal.mjs`).
+- Mulai mysql2 3.26, kunci RSA MySQL 8 (caching_sha2_password) tidak diambil lewat sambungan tanpa TLS. Untuk database di mesin yang sama (soket, 127.0.0.1, localhost) tidak ada yang bisa menyela, jadi kunci itu tetap boleh diambil (`allowPublicKeyRetrieval` di `lib/db.ts` dan `scripts/migrasi.mjs`). MySQL 8 di alamat lain yang meminta kunci itu tanpa TLS ditolak, dan panel menjelaskan artinya. Hostinger memakai MariaDB di 127.0.0.1, yang tidak memakai cara masuk itu.
+
+Pengoptimal gambar Next tetap aktif walau situs memakai `<img>` biasa, dan hanya menyajikan WebP atau gambar aslinya (AVIF tidak dinyalakan).
 
 ## Mencoba di komputer sendiri
 
