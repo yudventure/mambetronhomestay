@@ -6,6 +6,7 @@ import mysql from 'mysql2/promise';
 import { SKEMA, tambahKolom } from './skema.mjs';
 import { KALIMAT_LISTRIK, KAMAR_AWAL, KAMAR_FASILITAS_LAMA, KAMAR_LAMA, KAMAR_NAMA_LAMA, KAMAR_TEKS_LAMA, LAYANAN_AWAL, VIDEO_AWAL, situsBawaan } from './bawaan.mjs';
 import { dbDiatur, envDb } from './env';
+import { hostLokal } from './lokal.mjs';
 
 export class DbBelumDiatur extends Error {
   constructor() {
@@ -18,7 +19,14 @@ const g = globalThis as unknown as { __mambetronDb?: Simpan };
 const S: Simpan = (g.__mambetronDb ??= {});
 
 type Env = ReturnType<typeof envDb>;
-type Cara = { label: string; opsi: { host?: string; port?: number; socketPath?: string } };
+type Cara = { label: string; opsi: { host?: string; port?: number; socketPath?: string; allowPublicKeyRetrieval?: boolean } };
+
+// TCP to a host and port. MySQL 8 with caching_sha2_password sends its RSA
+// key for a full login, and mysql2 3.26 refuses to fetch it without TLS
+// because someone on the network could swap the key and read the password.
+// On this machine nobody sits in between, so a loopback host may fetch it.
+// A remote host keeps the default and needs TLS or the socket instead.
+const tcp = (host: string, port: number) => ({ host, port, ...(hostLokal(host) ? { allowPublicKeyRetrieval: true } : {}) });
 
 const SOKET = ['/var/lib/mysql/mysql.sock', '/run/mysqld/mysqld.sock', '/var/run/mysqld/mysqld.sock', '/tmp/mysql.sock'];
 // Existing sockets, each once. /var/run is often a link to /run.
@@ -42,11 +50,11 @@ function soketAda() {
 // some hosts only let database users in through the socket.
 function caraHubung(e: Env): Cara[] {
   if (e.socket) return [{ label: `soket ${e.socket}`, opsi: { socketPath: e.socket } }];
-  if (!['localhost', '127.0.0.1', '::1'].includes(e.host)) return [{ label: `${e.host}:${e.port}`, opsi: { host: e.host, port: e.port } }];
+  if (!['localhost', '127.0.0.1', '::1'].includes(e.host)) return [{ label: `${e.host}:${e.port}`, opsi: tcp(e.host, e.port) }];
   return [
     ...soketAda().map((p) => ({ label: `soket ${p}`, opsi: { socketPath: p } })),
-    { label: `127.0.0.1:${e.port}`, opsi: { host: '127.0.0.1', port: e.port } },
-    ...(e.host === '127.0.0.1' ? [] : [{ label: `${e.host}:${e.port}`, opsi: { host: e.host, port: e.port } }]),
+    { label: `127.0.0.1:${e.port}`, opsi: tcp('127.0.0.1', e.port) },
+    ...(e.host === '127.0.0.1' ? [] : [{ label: `${e.host}:${e.port}`, opsi: tcp(e.host, e.port) }]),
   ];
 }
 

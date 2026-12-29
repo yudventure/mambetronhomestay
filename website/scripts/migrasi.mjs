@@ -5,6 +5,7 @@
 import { createRequire } from 'module';
 import { SKEMA, sqlLengkap, tambahKolom } from '../lib/skema.mjs';
 import { KAMAR_AWAL, LAYANAN_AWAL, situsBawaan } from '../lib/bawaan.mjs';
+import { hostLokal } from '../lib/lokal.mjs';
 
 if (process.argv.includes('--sql')) {
   process.stdout.write(sqlLengkap());
@@ -20,9 +21,12 @@ if (!e('DB_USER') || !e('DB_NAME')) {
   console.error('DB_NAME dan DB_USER belum diisi. Salin .env.example menjadi .env lalu isi nilainya.');
   process.exit(1);
 }
+const host = e('DB_HOST', 'localhost');
 const db = await mysql.createConnection({
-  host: e('DB_HOST', 'localhost'), port: Number(e('DB_PORT', '3306')), user: e('DB_USER'), password: process.env.DB_PASSWORD ?? '',
+  host, port: Number(e('DB_PORT', '3306')), user: e('DB_USER'), password: process.env.DB_PASSWORD ?? '',
   database: e('DB_NAME'), charset: 'utf8mb4',
+  // a MySQL 8 server on this machine may send its RSA key without TLS, see lib/db.ts
+  allowPublicKeyRetrieval: hostLokal(host),
 });
 for (const s of SKEMA) await db.query(s);
 await tambahKolom(async (sql, nilai) => (await db.query(sql, nilai))[0]);

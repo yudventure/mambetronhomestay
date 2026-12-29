@@ -8,6 +8,7 @@ import { hargaSendiriSimpan, hargaTambahSimpan, hitungHarga } from './harga';
 import { daftarPaket, type Paket } from './paket';
 import type { Bahasa, Kamar, Layanan, Situs, StatusPesanan } from './jenis';
 import { daftarMalam, hariIni, sahTanggal, selisihHari, tambahHari } from './tanggal';
+import { surelSah } from './surel-sah.mjs';
 
 export type KodeGalat =
   | 'kamar' | 'tanggal' | 'terlaluCepat' | 'terlaluJauh' | 'minMalam' | 'maksMalam'
@@ -51,7 +52,7 @@ export function kodeBaru() {
 }
 
 const potong = (s: string, n: number) => s.trim().slice(0, n);
-export const surelSah = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
+export { surelSah };
 
 // The secret in a guest's booking link, compared in constant time.
 export function tokenCocok(a: string, b: string) {

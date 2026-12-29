@@ -5,6 +5,7 @@
 // booking.
 import nodemailer from 'nodemailer';
 import { KODE_MENIT } from './akun';
+import { hostLokal } from './lokal.mjs';
 import { alamatSitus, envSurel, surelDiatur } from './env';
 import { dataPengelola, dwi, rupiah, tampilWa, tanggal, tautanWa, waktu } from './format';
 import type { Bahasa, Pesanan, Situs } from './jenis';
@@ -17,10 +18,15 @@ async function kirim(ke: string, judul: string, teks: string, html?: string) {
   if (!surelDiatur() || !ke) return false;
   const s = envSurel();
   try {
+    const tls = s.port === 465;
     const t = nodemailer.createTransport({
       host: s.host,
       port: s.port,
-      secure: s.port === 465,
+      secure: tls,
+      // Without TLS from the start (port 587 or 25), STARTTLS is required, so
+      // the mailbox password is never sent unencrypted. A test server on this
+      // machine may go without it.
+      requireTLS: !tls && !hostLokal(s.host),
       auth: { user: s.user, pass: s.password },
       connectionTimeout: 15_000,
       greetingTimeout: 15_000,
